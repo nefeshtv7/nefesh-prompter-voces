@@ -1,0 +1,34 @@
+name: Publicar modelos de voz
+
+# Baja los modelos de voz Vosk de su sitio original y los publica como
+# descargas de este repositorio (release "modelos-v1").
+on:
+  push:
+    branches: [main]
+    paths: [modelos.txt, .github/workflows/publicar-modelos.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar modelos
+        run: |
+          mkdir -p modelos
+          grep -v '^#' modelos.txt | grep -v '^\s*$' | while read -r m; do
+            echo "Descargando $m"
+            curl -fL --retry 4 -o "modelos/$m.zip" "https://alphacephei.com/vosk/models/$m.zip"
+          done
+          ls -lh modelos
+      - name: Publicar en la release modelos-v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view modelos-v1 >/dev/null 2>&1 || \
+            gh release create modelos-v1 --title "Modelos de voz v1" \
+              --notes "Modelos de voz sin internet para Nefesh Prompter. Origen: https://alphacephei.com/vosk/models (ver LICENCIAS.md)."
+          gh release upload modelos-v1 modelos/*.zip --clobber
